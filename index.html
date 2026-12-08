@@ -338,7 +338,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   body[data-view="home"] .site-header{background:transparent;pointer-events:none}
   body[data-view="home"] .site-header a{pointer-events:auto}
   #view-home.is-active{animation:none}
-  body[data-view="home"] .home{height:400vh;overflow:visible}
+  body[data-view="home"] .home{height:200vh;overflow:visible}
   .home .trail{display:none}
   .home .hero{position:fixed;left:var(--pad);right:var(--pad);bottom:8px;z-index:40;pointer-events:none;background:transparent}
   .mtrail{display:block;position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
@@ -412,7 +412,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .home .hero,.mtrail{transition:opacity .45s var(--ease)}
 body.end-in-view .home .hero,body.end-in-view .mtrail{opacity:0}
 @media (max-width:768px){
-  .home-stage{height:400vh;overflow:visible}
+  .home-stage{height:200vh;overflow:visible}
   body[data-view="home"] .home{height:auto}
   .end-menu-inner{font-size:clamp(56px,19vw,96px);line-height:1.06}
 }
@@ -872,7 +872,7 @@ body.end-in-view .home .hero,body.end-in-view .mtrail{opacity:0}
      The desktop cursor trail, driven automatically: on load ~8 photos pop in
      one after another (~130-200ms apart) along a wandering path in the
      upper-middle of the screen, then all fade out. While the user scrolls
-     (the page is a tall empty 400vh) the same trail continues, one photo
+     (the page is a tall empty 200vh) the same trail continues, one photo
      per ~50px scrolled / ~150ms; ~0.6s after scrolling stops they fade out.
      Photos are position:fixed (inside #mtrail), 2-4 visible at once, newest
      on top. All 20 photos cycle in shuffled order. Desktop is untouched.
