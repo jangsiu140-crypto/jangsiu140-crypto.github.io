@@ -327,17 +327,26 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .site-footer .f3{display:none}
 }
 
-/* ---------- Mobile home: one long scattered-photo page (like the reference) ---------- */
-.feed,.to-top{display:none}
+/* ---------- Mobile home: automatic / scroll-driven photo trail (like the reference) ---------- */
+.to-top,.mtrail,.mscroll{display:none}
 @media (max-width:768px){
   body[data-view="home"] .site-header{background:transparent;pointer-events:none}
   body[data-view="home"] .site-header a{pointer-events:auto}
   #view-home.is-active{animation:none}
-  .home{height:auto;overflow:visible}
+  body[data-view="home"] .home{height:400vh;overflow:visible}
   .home .trail{display:none}
   .home .hero{position:fixed;left:var(--pad);right:var(--pad);bottom:8px;z-index:40;pointer-events:none;background:transparent}
-  .feed{display:block;position:relative;z-index:0;width:100%;height:100vh;pointer-events:none}
-  .feed img{position:absolute;display:block;height:auto;max-width:none;user-select:none;-webkit-user-drag:none}
+  .mtrail{display:block;position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+  body:not([data-view="home"]) .mtrail{display:none}
+  .mtrail-item{
+    position:absolute;opacity:0;
+    transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(.9);
+    transition:opacity .15s ease, transform .15s ease;
+    will-change:opacity,transform;
+  }
+  .mtrail-item.is-on{opacity:1;transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(1);
+    transition:opacity .1s ease, transform .1s ease}
+  .mtrail-item img{display:block;width:100%;height:100%;object-fit:cover}
   .to-top{
     display:block;position:fixed;z-index:60;
     top:calc(10px + var(--small) * 1.05 + 2px);
@@ -360,6 +369,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <a href="https://www.instagram.com/slwooclnang/" class="nav-link nav-ig" target="_blank" rel="noopener">Instagram</a>
   <a href="#about" class="nav-link nav-about" data-nav="about">About</a>
 </header>
+<div class="mtrail" id="mtrail" aria-hidden="true"></div>
 <a href="#home" class="to-top" id="to-top" aria-label="Scroll to top">Scroll to top</a>
 
 <main id="main">
@@ -367,7 +377,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <!-- ================= HOME ================= -->
   <section class="view home" id="view-home" data-view="home" aria-label="Home">
     <div class="trail" id="trail" aria-hidden="true"></div>
-    <div class="feed" id="feed" aria-hidden="true"></div>
     <h1 class="hero">Hi, I’m Siwoo Chang. <br class="m-br">Product Designer,<br class="d-br"> Creative Director, Based in Seoul.</h1>
   </section>
 
@@ -769,7 +778,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     var tapTimer = null;
     home.addEventListener("pointerdown", function(e){
       if (e.pointerType !== "touch" || !onHome()) return;
-      if (window.matchMedia("(max-width: 768px)").matches) return;   // mobile home uses the scroll feed
+      if (window.matchMedia("(max-width: 768px)").matches) return;   // mobile home uses the automatic/scroll trail
       show(nearest(e.clientX, e.clientY));
       clearTimeout(tapTimer);
       tapTimer = setTimeout(function(){ show(-1); }, 1400);
@@ -783,97 +792,175 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 
   /* ======================================================================
-     MOBILE HOME FEED  (width <= 768px)
-     One long vertical page of scattered photos at random positions (new
-     random layout on every load). Photos are 35-50% of the screen width,
-     keep their natural aspect ratio, scroll 1:1 under the fixed text.
-     Desktop never builds this; the cursor trail above stays untouched.
+     MOBILE HOME TRAIL  (width <= 768px)
+     The desktop cursor trail, driven automatically: on load ~8 photos pop in
+     one after another (~130-200ms apart) along a wandering path in the
+     upper-middle of the screen, then all fade out. While the user scrolls
+     (the page is a tall empty 400vh) the same trail continues, one photo
+     per ~50px scrolled / ~150ms; ~0.6s after scrolling stops they fade out.
+     Photos are position:fixed (inside #mtrail), 2-4 visible at once, newest
+     on top. All 20 photos cycle in shuffled order. Desktop is untouched.
      ====================================================================== */
-  (function initFeed(){
+  (function initMobileTrail(){
     var mq = window.matchMedia("(max-width: 768px)");
-    var feed = document.getElementById("feed");
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var layer = document.getElementById("mtrail");
+    var home  = document.getElementById("view-home");
     var toTop = document.getElementById("to-top");
-    if (!feed || !TRAIL_IMAGES.length) return;
-    var plans = null, imgs = [];
+    if (!layer || !TRAIL_IMAGES.length) return;
+
+    var MAX_VISIBLE = 3, FADE = 150, INTRO_N = 8, STOP_DELAY = 600;
+    var items = [], order = [], ptr = 0, live = [], zTop = 1;
+    var pos = null, ang = 0, timers = [], stopTimer = null;
+    var introRunning = false, introDone = false;
 
     function rnd(a, b){ return a + Math.random() * (b - a); }
+    function onHome(){ return home.classList.contains("is-active"); }
     function shuffle(a){
       for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
       return a;
     }
-    // random parameters, created once per page load (fractions, so resize keeps the same layout)
-    function makePlans(){
-      var order = shuffle(TRAIL_IMAGES.map(function(_, i){ return i; }));
-      var side = Math.random() < .5 ? 0 : 1;
-      plans = order.map(function(idx, k){
-        if (Math.random() < .2) { /* keep same side: occasional close neighbours */ } else side = 1 - side;
-        return {
-          idx: idx,
-          w: rnd(.35, .5),                 // width as fraction of screen width
-          side: side,
-          pos: Math.random(),              // position inside the allowed horizontal range
-          gap: rnd(.02, .4),               // extra vertical gap, in units of this photo's height
-          lap: Math.random() < .22         // slight overlap with the previous photo
-        };
-      });
-    }
     function build(){
-      if (imgs.length) return;
-      makePlans();
-      plans.forEach(function(p, k){
-        var im = document.createElement("img");
-        im.src = TRAIL_IMAGES[p.idx]; im.alt = ""; im.decoding = "async";
-        im.style.zIndex = k + 1;
-        im.addEventListener("load", layout);
-        feed.appendChild(im);
-        imgs.push(im);
+      if (items.length) return;
+      items = TRAIL_IMAGES.map(function(src){
+        var el = document.createElement("div");
+        el.className = "mtrail-item";
+        var img = document.createElement("img");
+        img.src = src; img.alt = ""; img.decoding = "async";
+        el.appendChild(img);
+        layer.appendChild(el);
+        return { el: el, img: img };
       });
+      order = shuffle(items.map(function(_, i){ return i; }));
+      pos = { x: rnd(28, 72), y: rnd(26, 40) };
+      ang = rnd(0, Math.PI * 2);
     }
-    function layout(){
-      if (!mq.matches || !imgs.length) return;
-      var vw = document.documentElement.clientWidth || window.innerWidth;
-      var vh = window.innerHeight;
-      var m = Math.max(8, vw * .04);
-      var y = vh * 1.0;                    // blank white screen first
-      var prev = null, bottom = y;
-      imgs.forEach(function(im, k){
-        var p = plans[k];
-        var ratio = (im.naturalWidth && im.naturalHeight) ? im.naturalWidth / im.naturalHeight : .75;
-        var w = vw * p.w, h = w / ratio;
-        var maxL = vw - w - m, minL = m, left;
-        if (p.lap && prev){
-          // tuck slightly under/over the previous photo
-          left = prev.left + (prev.left < vw / 2 ? prev.w * rnd(.62, .85) : -w * rnd(.62, .85));
-          y = prev.top + prev.h * rnd(.8, .95);
-        } else {
-          var lo = p.side ? Math.max(minL, vw * .38) : minL;
-          var hi = p.side ? maxL : Math.min(maxL, vw * .3);
-          if (hi < lo) hi = lo;
-          left = lo + (hi - lo) * p.pos;
-          if (prev) y = prev.top + prev.h * (1 + p.gap) * (prev.left < vw/2 === left < vw/2 ? 1.0 : .88);
+    function nextIndex(){
+      var i = order[ptr % order.length];
+      ptr++;
+      if (ptr % order.length === 0){ var last = order[order.length - 1]; shuffle(order); if (order[0] === last && order.length > 1){ order.push(order.shift()); } }
+      return i;
+    }
+    // wandering path: each next spot is offset from the previous one, kept in the upper-middle area
+    function nextPos(){
+      ang += rnd(-1.1, 1.1);
+      var step = rnd(12, 22);
+      pos.x += Math.cos(ang) * step;
+      pos.y += Math.sin(ang) * step * .7;
+      if (pos.x < 24){ pos.x = 24 + (24 - pos.x); ang = Math.PI - ang; }
+      if (pos.x > 76){ pos.x = 76 - (pos.x - 76); ang = Math.PI - ang; }
+      if (pos.y < 24){ pos.y = 24 + (24 - pos.y); ang = -ang; }
+      if (pos.y > 44){ pos.y = 44 - (pos.y - 44); ang = -ang; }
+      return { x: pos.x, y: pos.y };
+    }
+    function place(it){
+      var vw = window.innerWidth, vh = window.innerHeight;
+      var img = it.img;
+      var ratio = (img.naturalWidth && img.naturalHeight) ? img.naturalWidth / img.naturalHeight : .75;
+      var w = vw * rnd(.45, .50), h = w / ratio;
+      var p = nextPos();
+      var cx = vw * p.x / 100, cy = vh * p.y / 100;
+      var m = 4;
+      cx = Math.max(w / 2 + m, Math.min(vw - w / 2 - m, cx));
+      if (h < vh) cy = Math.max(h / 2 + 6, cy);
+      it.el.style.width = w.toFixed(1) + "px";
+      it.el.style.height = h.toFixed(1) + "px";
+      it.el.style.left = cx.toFixed(1) + "px";
+      it.el.style.top = cy.toFixed(1) + "px";
+      it.el.style.setProperty("--rot", rnd(-7, 7).toFixed(1) + "deg");
+    }
+    function hide(it){
+      it.el.classList.remove("is-on");
+    }
+    function spawn(){
+      build();
+      var idx = nextIndex();
+      var it = items[idx];
+      // if this photo is still fading/visible, it just gets reused
+      var k = live.indexOf(it);
+      if (k >= 0) live.splice(k, 1);
+      place(it);
+      it.el.style.zIndex = ++zTop;
+      it.el.classList.remove("is-on");
+      void it.el.offsetWidth;                  // restart the pop-in
+      it.el.classList.add("is-on");
+      live.push(it);
+      while (live.length > MAX_VISIBLE) hide(live.shift());
+    }
+    function fadeAll(){
+      while (live.length) hide(live.shift());
+    }
+    function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
+
+    // ---- intro on load ----
+    function runIntro(){
+      if (introDone || introRunning || !mq.matches || !onHome()) return;
+      build();
+      if (reduce.matches){ introDone = true; return; }
+      introRunning = true;
+      var decodes = items.map(function(it){ return it.img.decode ? it.img.decode().catch(function(){}) : Promise.resolve(); });
+      var started = false;
+      function start(){
+        if (started) return; started = true;
+        if (!introRunning){ introDone = true; return; }
+        var at = 0;
+        for (var k = 0; k < INTRO_N; k++){
+          (function(kk){ timers.push(setTimeout(spawn, kk === 0 ? 0 : at)); })(k);
+          at += rnd(130, 200);
         }
-        left = Math.max(minL, Math.min(maxL, left));
-        im.style.width = w.toFixed(1) + "px";
-        im.style.left = left.toFixed(1) + "px";
-        im.style.top = y.toFixed(1) + "px";
-        prev = { left: left, w: w, top: y, h: h };
-        bottom = Math.max(bottom, y + h);
-      });
-      feed.style.height = Math.ceil(bottom + Math.max(vh * .18, 150)) + "px";
+        // the last photo appears at ~at-avg; then everything fades out, blank by ~1.3-1.5s
+        var end = at - 60;
+        timers.push(setTimeout(function(){ fadeAll(); introRunning = false; introDone = true; }, end));
+      }
+      Promise.all(decodes).then(function(){ requestAnimationFrame(function(){ requestAnimationFrame(start); }); });
+      setTimeout(start, 1200);
+    }
+    function cancelIntro(){
+      if (introRunning){ clearTimers(); introRunning = false; introDone = true; }
+    }
+
+    // ---- scroll-driven trail ----
+    var lastY = window.scrollY, acc = 0, lastSpawn = 0, scrolling = false;
+    function scheduleStop(){
+      clearTimeout(stopTimer);
+      stopTimer = setTimeout(function(){ scrolling = false; fadeAll(); }, STOP_DELAY);
     }
     function onScroll(){
       toTop.classList.toggle("is-visible", window.scrollY > 120);
+      var y = window.scrollY, d = Math.abs(y - lastY); lastY = y;
+      if (!mq.matches || !onHome() || d === 0) return;
+      cancelIntro();
+      scrolling = true;
+      acc += d;
+      var now = performance.now();
+      if (acc >= 50 || (now - lastSpawn >= 150 && acc >= 8)){
+        acc = 0; lastSpawn = now;
+        spawn();
+      }
+      scheduleStop();
     }
-    function sync(){ if (mq.matches){ build(); layout(); } onScroll(); }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("touchmove", function(){
+      if (!mq.matches || !onHome()) return;
+      // keeps the idle timer alive during slow touch scrolling
+      if (scrolling) scheduleStop();
+    }, { passive: true });
+
     toTop.addEventListener("click", function(e){
       e.preventDefault();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", layout);
-    if (mq.addEventListener) mq.addEventListener("change", sync); else if (mq.addListener) mq.addListener(sync);
-    window.addEventListener("hashchange", function(){ onScroll(); });
-    sync();
+
+    window.addEventListener("hashchange", function(){
+      if (!onHome()){ clearTimers(); clearTimeout(stopTimer); fadeAll(); introRunning = false; if (mq.matches) introDone = true; }
+      lastY = 0;
+      onScroll();
+    });
+    if (mq.addEventListener) mq.addEventListener("change", function(){ if (mq.matches) runIntro(); else fadeAll(); });
+
+    if (document.readyState === "complete") runIntro();
+    else window.addEventListener("load", runIntro);
+    runIntro();
   })();
 
   window.addEventListener("hashchange", route);
