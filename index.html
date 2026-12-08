@@ -341,11 +341,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .mtrail-item{
     position:absolute;opacity:0;
     transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(.9);
-    transition:opacity .25s ease, transform .25s ease;
+    transition:opacity .2s ease, transform .2s ease;
     will-change:opacity,transform;
   }
   .mtrail-item.is-on{opacity:1;transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(1);
-    transition:opacity .16s ease, transform .16s ease}
+    transition:opacity .13s ease, transform .13s ease}
   .mtrail-item img{display:block;width:100%;height:100%;object-fit:cover}
   .to-top{
     display:block;position:fixed;z-index:60;
@@ -809,7 +809,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     var toTop = document.getElementById("to-top");
     if (!layer || !TRAIL_IMAGES.length) return;
 
-    var MAX_VISIBLE = 3, FADE = 250, INTRO_N = 8, STOP_DELAY = 1000;
+    var MAX_VISIBLE = 3, FADE = 200, INTRO_N = 8, STOP_DELAY = 1000;
     var items = [], order = [], ptr = 0, live = [], zTop = 1;
     var pos = null, ang = 0, timers = [], stopTimer = null;
     var introRunning = false, introDone = false;
@@ -906,7 +906,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
         var at = 0;
         for (var k = 0; k < INTRO_N; k++){
           (function(kk){ timers.push(setTimeout(spawn, kk === 0 ? 0 : at)); })(k);
-          at += rnd(240, 320);
+          at += rnd(190, 250);
         }
         // the last photo appears at ~at-avg; then everything fades out, blank by ~1.3-1.5s
         var end = at - 60;
@@ -933,7 +933,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       scrolling = true;
       acc += d;
       var now = performance.now();
-      if ((acc >= 80 && now - lastSpawn >= 200) || (now - lastSpawn >= 270 && acc >= 8)){
+      if ((acc >= 65 && now - lastSpawn >= 160) || (now - lastSpawn >= 220 && acc >= 8)){
         acc = 0; lastSpawn = now;
         spawn();
       }
