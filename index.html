@@ -407,7 +407,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   content:"";position:absolute;left:0;right:0;bottom:.06em;height:.025em;min-height:1px;background:currentColor;
   transform:scaleX(0);transform-origin:right center;transition:transform .5s var(--ease);
 }
-.end-menu a:hover::after,.end-menu a:focus-visible::after{transform:scaleX(1);transform-origin:left center}
+.end-menu.is-in a::after{transform:scaleX(1);transform-origin:left center;transition:transform .7s var(--ease)}
+.end-menu.is-in a:nth-child(1)::after{transition-delay:.6s}
+.end-menu.is-in a:nth-child(2)::after{transition-delay:1s}
+.end-menu.is-in a:nth-child(3)::after{transition-delay:1.4s}
 /* fixed things fade out while the end screen is in view */
 .home .hero,.mtrail{transition:opacity .45s var(--ease)}
 body.end-in-view .home .hero,body.end-in-view .mtrail{opacity:0}
