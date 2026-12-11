@@ -150,6 +150,13 @@ function doodle(x,type,cx,cy,s,color=PEN){x.save();x.translate(cx,cy);x.strokeSt
   else if(type==='smile'){x.arc(0,0,s*.4,0,Math.PI*2);x.moveTo(-s*.15,-s*.1);x.lineTo(-s*.15,-s*.05);x.moveTo(s*.15,-s*.1);x.lineTo(s*.15,-s*.05);x.moveTo(-s*.2,s*.12);x.quadraticCurveTo(0,s*.28,s*.2,s*.12);}
   x.stroke();x.restore();}
 const DOODLES=['star','heart','arrow','sun','smile','squiggle'];
+function fullBleedPage(k,isRight,W,H,book){const[c,x]=mk(W,H);paper(x,W,H,isRight);
+  const img=imgs[(k+book.i*3)%imgs.length];
+  if(img){const s=Math.max(W/img.width,H/img.height),dw=img.width*s,dh=img.height*s;x.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);}
+  // soft spine shading like the reel, no margins
+  const gw=W*.07,g=isRight?x.createLinearGradient(0,0,gw,0):x.createLinearGradient(W,0,W-gw,0);
+  g.addColorStop(0,'rgba(20,20,40,.22)');g.addColorStop(1,'rgba(20,20,40,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
+  return c;}
 function drawPage(spec,isRight,W,H,seed,book){
   const[c,x]=mk(W,H);paper(x,W,H,isRight);const r=rng(seed);
   if(spec.t==='title'){
@@ -260,7 +267,7 @@ class Book{
     this.shadow.renderOrder=-1;this.outer.add(this.shadow);this.built=false;}
   get count(){return this.specs.length+' Pages'}
   build(){if(this.built)return;this.built=true;this.canv=[];
-    this.specs.forEach((s,k)=>this.canv.push(drawPage(s,k%2===1,PW,PH,this.i*100+k+1,this)));
+    this.specs.forEach((s,k)=>this.canv.push(fullBleedPage(k,k%2===1,PW,PH,this)));
     const L=this.leaves;L[0].mB.material.map=tex(this.canv[0]);
     for(let k=1;k<=this.P;k++){L[k].mF.material.map=tex(this.canv[2*k-1]);L[k].mB.material.map=tex(this.canv[2*k]);}
     L[this.P+1].mF.material.map=tex(this.canv[2*this.P+1]);
