@@ -256,7 +256,7 @@ class Book{
     this.specs=[{t:'title'},...def.pages,{t:'end'}];this.P=this.specs.length/2-1;
     this.outer=new THREE.Group();this.rotor=new THREE.Group();this.content=new THREE.Group();this.outer.add(this.rotor);this.rotor.add(this.content);scene.add(this.outer);
     this.f=0;this.fT=0;this.o=0;this.rot=0;this.x=0;
-    const cw=W*1.03,ch=H*1.035;
+    const cw=W*1.012,ch=H;
     this.leaves=[];
     this.leaves.push(new Leaf(cw,ch,tex(def.cover(PW,PH)),PAPER,this.content));
     for(let k=1;k<=this.P;k++)this.leaves.push(new Leaf(W,H,PAPER,PAPER,this.content));
@@ -273,12 +273,15 @@ class Book{
     L[this.P+1].mF.material.map=tex(this.canv[2*this.P+1]);
     L.forEach(l=>{l.mF.material.needsUpdate=true;l.mB.material.needsUpdate=true;});}
   update(){const{P,o,f}=this,narrow=innerWidth<innerHeight;
-    const AL=(narrow?.38:.55)*o,AR=(narrow?.12:.2)*o,ST=.075*o;
-    for(let i=0;i<=P+1;i++){const L=this.leaves[i],tau=clamp(f-i,0,1),stiff=(i===0||i===P+1)?.25:1;let a,z,curl=0;
-      if(tau<=0){const d=i-f;a=Math.max(0,AR-ST*Math.min(d,6));z=-PT*d;}
-      else if(tau>=1){const d=f-1-i;a=Math.PI-Math.max(0,AL-ST*Math.min(d,6));z=-PT*d;}
-      else{a=lerp(AR,Math.PI-AL,tau);curl=.85*stiff*Math.sin(Math.PI*tau)*(1.15-tau);z=PT*.4*Math.sin(Math.PI*tau);}
-      const yo=(L.h-H)/2*0; L.set(0,z,a,curl,yo);}
+    const SO=.022*o;
+    for(let i=0;i<=P+1;i++){const L=this.leaves[i],tau=clamp(f-i,0,1),stiff=(i===0||i===P+1)?.25:1;let a=0,z=0,curl=0;
+      // flat, bound pages: every sheet lies flat and is the same size; stacked sheets only shift slightly outward
+    let px=0;
+    if(tau<=0){a=0;z=-PT*(i-f);const d=i-Math.ceil(f-1e-6);px=SO*Math.min(Math.max(d,0),6);}
+    else if(tau>=1){a=Math.PI;z=-PT*(f-1-i);const d=Math.floor(f-1+1e-6)-i;px=-SO*Math.min(Math.max(d,0),6);}
+    else{a=lerp(0,Math.PI,tau);curl=.85*stiff*Math.sin(Math.PI*tau)*(1.15-tau);z=PT*.4*Math.sin(Math.PI*tau);}
+    
+    L.set(px,z,a,curl,0);}
     const kb=clamp(f-(P+1),0,1);
     this.content.position.x=(-W/2+W*kb)*(1-o);
     this.block.visible=o<.04&&(f<.03||f>P+1.97);
